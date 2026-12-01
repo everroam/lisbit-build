@@ -1,4 +1,5 @@
 name: Release
+run-name: ${{ inputs.mode }} ${{ inputs.tag }} ${{ inputs.source_sha }}
 
 on:
   workflow_dispatch:
@@ -11,10 +12,14 @@ on:
         description: Existing tools run to publish without rebuilding
         required: false
         type: string
+      source_sha:
+        description: Exact private main commit (required for beta only)
+        required: false
+        type: string
       mode:
         description: Operation
         type: choice
-        options: [release, mirror, tools]
+        options: [release, mirror, tools, beta]
         default: release
 
 permissions:
@@ -25,12 +30,80 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  beta-preflight:
+    if: inputs.mode == 'beta' && github.repository == 'everroam/lisbit-build' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    environment: beta-source
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      source_sha: ${{ steps.validate.outputs.source_sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: everroam/lisbit
+          ref: main
+          fetch-depth: 0
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+          show-progress: false
+      - name: Validate Beta without signing or upload credentials
+        id: validate
+        env:
+          BETA_TAG: ${{ inputs.tag }}
+          BETA_SHA: ${{ inputs.source_sha }}
+          TOOLS_RUN_ID: ${{ inputs.tools_run_id }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, urllib.request, urllib.error
+          def git(*args):
+              return subprocess.check_output(['git', *args], stderr=subprocess.DEVNULL).decode().strip()
+          def version(value):
+              m = re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-beta\.(0|[1-9][0-9]*))?', value)
+              if not m: raise ValueError('version')
+              return tuple(map(int, m.groups()[:3])) + ((0, int(m[4])) if m[4] is not None else (1, 0))
+          def read(url):
+              request = urllib.request.Request(url, headers={'User-Agent': 'Lisbit-release/1.0'})
+              with urllib.request.urlopen(request, timeout=60) as r:
+                  return json.load(r)
+          try:
+              tag, sha = os.environ['BETA_TAG'], os.environ['BETA_SHA']
+              if not re.fullmatch(r'v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)-beta\.(?:0|[1-9][0-9]*)', tag): raise ValueError('tag')
+              if not re.fullmatch(r'[a-f0-9]{40}', sha) or os.environ.get('TOOLS_RUN_ID'): raise ValueError('input')
+              if git('rev-parse', '--verify', 'refs/tags/'+tag+'^{commit}') != sha: raise ValueError('sha')
+              git('merge-base', '--is-ancestor', sha, 'refs/remotes/origin/main')
+              package = json.loads(git('show', sha+':package.json'))
+              if package['version'] != tag[1:]: raise ValueError('package')
+              notes = git('show', sha+':CHANGELOG.md')
+              if len(re.findall(r'^## \['+re.escape(tag[1:])+r'\](?: - [^\n]+)?$', notes, re.M)) != 1: raise ValueError('notes')
+              for target in ('darwin-arm64', 'darwin-amd64', 'windows-amd64', 'linux-amd64'):
+                  live = read('https://dl.lisbit.app/desktop/update-'+target+'.json')
+                  if version(tag[1:]) <= version(live['version']): raise ValueError('not new')
+              for route in ('releases/tags/'+tag, 'git/ref/tags/'+tag):
+                  try:
+                      read('https://api.github.com/repos/everroam/lisbit-build/'+route)
+                  except urllib.error.HTTPError as e:
+                      if e.code != 404: raise
+                  else: raise ValueError('already exists')
+              with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+                  out.write('source_sha='+sha+'\n')
+              print('Beta preflight passed.')
+          except Exception:
+              print('Beta preflight failed. No signing or upload credentials were granted.')
+              raise SystemExit(1)
+          PY
+
   build:
-    if: inputs.mode == 'release'
+    needs: beta-preflight
+    if: ${{ !cancelled() && (inputs.mode == 'release' || (inputs.mode == 'beta' && needs.beta-preflight.result == 'success')) }}
     permissions:
       contents: read
     name: Build (${{ matrix.target }})
-    environment: release
+    environment: ${{ inputs.mode == 'beta' && 'beta-release' || 'release' }}
+    env:
+      VERIFIED_SOURCE_SHA: ${{ needs.beta-preflight.outputs.source_sha }}
     strategy:
       fail-fast: false
       matrix:
@@ -47,7 +120,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: everroam/lisbit
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ inputs.mode == 'beta' && needs.beta-preflight.outputs.source_sha || format('refs/tags/{0}', inputs.tag) }}
+          fetch-depth: 0
           ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
           persist-credentials: false
           show-progress: false
@@ -92,11 +166,13 @@ jobs:
 
   publish:
     name: Publish
-    needs: build
-    if: ${{ !cancelled() && (inputs.mode == 'mirror' || (inputs.mode == 'release' && needs.build.result == 'success')) }}
+    needs: [beta-preflight, build]
+    if: ${{ !cancelled() && (inputs.mode == 'mirror' || (inputs.mode == 'release' && needs.build.result == 'success') || (inputs.mode == 'beta' && needs.beta-preflight.result == 'success' && needs.build.result == 'success')) }}
     permissions:
       contents: write
-    environment: release
+    environment: ${{ inputs.mode == 'beta' && 'beta-release' || 'release' }}
+    env:
+      VERIFIED_SOURCE_SHA: ${{ needs.beta-preflight.outputs.source_sha }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -106,7 +182,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: everroam/lisbit
-          ref: ${{ inputs.mode == 'mirror' && 'main' || format('refs/tags/{0}', inputs.tag) }}
+          ref: ${{ inputs.mode == 'beta' && needs.beta-preflight.outputs.source_sha || (inputs.mode == 'mirror' && 'main' || format('refs/tags/{0}', inputs.tag)) }}
+          fetch-depth: 0
           ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
           persist-credentials: false
           show-progress: false
