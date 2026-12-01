@@ -1,71 +1,64 @@
 # Lisbit Builds and Releases
 
-This is the build and release repository for Lisbit. It does not contain the application source code.
+This repository contains Lisbit's cloud release workflows, not application source.
+Official downloads: https://lisbit.app. Please [open an issue](https://github.com/everroam/lisbit-build/issues)
+to report a problem or share feedback.
 
-Please [open an issue](https://github.com/everroam/lisbit-build/issues) to report a problem or share feedback.
+## Automatic application releases
 
-## Releases
+Once enabled, `automatic.yml` polls private main every 15 minutes for accepted
+user-facing deliveries. It never approves/merges changes. Exact-tree Linux
+validation must pass before it reserves a version and dispatches release.yml
+from trusted build main, binding all builds/publication to that exact source SHA.
+Documentation/tests-only changes do not release. Direct product commits on main
+also qualify; main acceptance is the maintainer trust boundary.
 
-Once configured and explicitly enabled, `automatic.yml` polls for new user-facing
-feature/fix/performance PRs accepted and merged into the private release line.
-It never approves or merges PRs. Exact-tree Linux cloud validation runs without
-signing/upload/write credentials. A separate trusted coordinator allocates the
-next version, writes changelog and durable private state, reserves an immutable
-source tag, and dispatches the frozen `app-release` branch with the exact SHA.
-Normal successful application releases need no release phrase, per-release
-GitHub approval, open chat or user's Mac. Documentation/test-only changes and
-state/version writes do not trigger another release.
+The current release phase is **Beta**. Stable is a later phase configuration,
+not a per-release approval. There is one fixed update feed, not two isolated
+channels; returning to Beta after stable tags/feeds exist is rejected.
 
-The configured release phase supports Beta or stable; the current phase is Beta.
-There is one fixed update feed, not two isolated channels. Switching to stable is
-a later release-line configuration change; returning to Beta after a stable tag
-or feed exists is rejected. This workflow change does not promote beta.17.
+All jobs reuse the existing main-only `release` Environment and credentials,
+without required reviewers. This policy also removes the old approvals for
+explicit recovery, mirror and tools. No new PAT, source-write credential,
+secret migration, frozen branch or widened secret scope is required.
+Build main remains protected against deletion/force pushes.
 
-Reuse the existing main-only environments without widening their branch rules:
-`beta-source` for read-only Linux validation, `beta-release` only for trusted
-version/state coordination, not signing/upload credentials. Do not create the
-superseded `app-automation` / `app-validation` environments. Before enabling,
-create only `app-source` and `app-release`, restricted to Branch `app-release`.
-Freeze that dedicated policy branch against updates, deletion and force pushes,
-with no bypass actors. Keep the working `main` writable by its sole maintainer;
-its active main-integrity rule prevents only deletion/non-fast-forward updates.
-No second reviewer is required. Configure scoped credentials directly in
-environment settings, never repository-wide secrets. The new environments,
-frozen branch and activation are not provisioned by YAML alone.
-The existing `release` environment and its approvals remain unchanged for
-explicit recovery, mirror backfills and standalone tools.
+Before enabling, merge the matching private helpers, set repository variables
+`APP_RELEASE_CHANNEL=beta`, `AUTO_RELEASE_START_SHA` to source main at activation
+and `AUTO_RELEASE_ENABLED=true`. Enable Automatic application releases in Actions.
+Manual **Run workflow** performs read-only readiness only, never a release.
+Historical deliveries are excluded by the baseline.
 
-Before granting signing/upload credentials, the trusted entry checks the phase,
-strict fresh tag, exact source/main ancestry, package/changelog, version-only
-preparation, trusted release-policy hashes and successful acceptance status on
-the exact parent SHA. Ref/tag/mode overrides cannot bypass those checks. All
-three builds must succeed; build/publication checkouts use the verified SHA.
+The coordinator writes state on build `release-state`, reserves immutable build
+version tags and applies package/changelog metadata only in disposable runner
+workspaces. It never commits/tags private source. Prepared state binds exact SHA,
+version, notes and successful cloud acceptance. Manual ref/tag/mode overrides
+cannot replace that preparation in the automatic Beta/stable route.
 
-Publication verifies archive/delta signatures and all staged platform hashes,
-reads official distribution files back, then verifies the GitHub installer mirror
-before writing update manifests last. Success is recorded only after all four
-public manifests match staging; the run summary identifies the exact version/SHA.
-The four manifest writes are not a storage transaction: a network failure during
-promotion can leave a partial feed and must be reported as failure, never success.
+All three builds/four targets and signature/hash checks must succeed before
+Publish. Official files are uploaded/read back, the five installer mirror assets
+verified, and update manifests promoted **last**. Failures before promotion never
+advance feeds. The four manifest writes are not an atomic storage transaction;
+partial network failures during promotion are reported as failures.
 
-The coordinator independently checks the exact run and public downloads,
-signed update archives/deltas, manifests and five mirror assets before saving a
-verified report. Failed/uncertain dispatches or publication remain pending and
-block replay rather than allocate duplicate releases. Durable reports and run
-summaries identify version, SHA and URLs; dispatch success is not publication.
-GitHub schedules are best-effort, may be disabled after public-repository
-inactivity, and depend on Actions availability and unexpired credentials.
+Only after exact successful build/publish jobs and independent official-download,
+signed-update, feed and mirror verification does the coordinator persist a
+verified version/SHA/run/URL report. Failed or uncertain work stays pending and
+blocks duplicate releases rather than blindly retrying. Actions summaries and
+durable state remain readable with chat closed. GitHub schedules are best-effort,
+may be disabled after inactivity and depend on Actions/credential availability.
 
-This repository contains `.github/workflows/release.yml`,
-`.github/workflows/automatic.yml`, `auto_release.py` and `README.md`.
-Application implementation and detailed operational instructions stay private.
-GitHub Releases mirror installers only. Official downloads are linked from https://lisbit.app;
-the update feed and distribution files are served by dl.lisbit.app.
-Select mirror mode with a tag to backfill installers without rebuilding or publishing to R2.
-No source code or Actions artifacts are uploaded.
+## Explicit recovery operations
 
-The optional tools operation builds and publishes standalone speech tools through a separate approval. Tool artifacts are hosted on the download service; GitHub Releases continue to mirror application installers only.
+`release.yml` also offers legacy tagged app recovery, installer-only mirror
+backfill without R2 writes, and standalone speech-tool builds. These are explicit
+operations, not automatic product delivery. Mirror assets contain installers
+only; no source code, updater manifests/deltas or Actions artifacts are uploaded.
+Build failures expose fixed stage codes, never private command output.
 
-For tools mode, leave the tag empty; it does not select the tool source version. Failed operations expose only a fixed stage code, without command output or diagnostics.
+For tools mode leave tag empty. To publish existing staged tool completions
+without rebuilding, provide the original numeric run ID in `tools_run_id`.
+Unavailable targets remain manual; conflicting immutable package bytes fail.
 
-Tool publication accepts every completed platform; unavailable platforms stay manual. To publish existing staged results without rebuilding, select tools mode and provide the original run ID in tools_run_id. Leave tools_run_id empty for a new build.
+This repository has exactly two workflows, `auto_release.py` and this README.
+Application implementation and detailed operational instructions remain private.
