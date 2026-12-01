@@ -1,0 +1,132 @@
+name: Automatic application releases
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: application-release-coordinator
+  cancel-in-progress: false
+
+env:
+  APP_RELEASE_CHANNEL: ${{ vars.APP_RELEASE_CHANNEL }}
+  AUTO_RELEASE_START_SHA: ${{ vars.AUTO_RELEASE_START_SHA }}
+  AUTO_ACCEPTANCE_CHECK: ${{ vars.AUTO_ACCEPTANCE_CHECK }}
+  AUTO_ACCEPTANCE_ACTOR_ID: ${{ vars.AUTO_ACCEPTANCE_ACTOR_ID }}
+
+jobs:
+  inspect:
+    if: github.repository == 'everroam/lisbit-build' && github.ref == 'refs/heads/main' && vars.AUTO_RELEASE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: beta-release
+    outputs:
+      source_sha: ${{ steps.inspect.outputs.source_sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - id: inspect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_AUTOMATION_TOKEN: ${{ secrets.SOURCE_AUTOMATION_TOKEN }}
+          COORDINATOR_ACTION: inspect
+        run: python3 -I auto_release.py
+
+  validate:
+    needs: inspect
+    if: needs.inspect.outputs.source_sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: beta-source
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: everroam/lisbit
+          ref: ${{ needs.inspect.outputs.source_sha }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+          show-progress: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.3.5
+      - name: Validate exact merged tree without signing or write credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/acceptance.log"
+          trap 'rm -f "$log"' EXIT
+          if bash -euo pipefail > "$log" 2>&1 <<'SH'
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0 ffmpeg gstreamer1.0-libav
+          bun install --frozen-lockfile --registry=https://registry.npmjs.org
+          bun run generate
+          bunx mygo generate cmd/video-sync-spike
+          git diff --exit-code -- src/mygo.ts src/locales.ts locales/catalog_gen.go cmd/video-sync-spike/frontend/mygo.ts cmd/video-sync-spike/frontend/locales.ts cmd/video-sync-spike/locales/catalog_gen.go
+          test -z "$(git ls-files --others --exclude-standard -- src/mygo.ts src/locales.ts locales/catalog_gen.go cmd/video-sync-spike/frontend/mygo.ts cmd/video-sync-spike/frontend/locales.ts cmd/video-sync-spike/locales/catalog_gen.go)"
+          go build ./...
+          go vet ./...
+          python3 -B -m unittest discover -s cmd/video-sync-spike -p 'test_*.py'
+          python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
+          python3 -B -m unittest discover -s scripts/release -p 'test_*.py'
+          python3 -B .github/scripts/prepare_sqlite.py --directory "$RUNNER_TEMP/mygo-sqlite"
+          export MYGO_SQLITE_LIBRARY="$RUNNER_TEMP/mygo-sqlite/libmygo-sqlite3.so"
+          go test ./...
+          go test ./internal/transcript -run '^$' -fuzz '^FuzzParseSRT$' -fuzztime=10s -parallel=2
+          go test ./internal/transcript -run '^$' -fuzz FuzzParseVTT -fuzztime=10s -parallel=2
+          go build -tags noaac ./...
+          go test -tags noaac ./...
+          deps="$(go list -deps -tags noaac ./...)"
+          if grep -Fq 'github.com/tphakala/go-aac' <<< "$deps"; then exit 1; fi
+          if grep -Fq 'github.com/egoist/mygo/audio/aac' <<< "$deps"; then exit 1; fi
+          bun run typecheck
+          bun run test
+          bun run build:web
+          bunx tsc --noEmit -p cmd/video-sync-spike/tsconfig.json
+          bunx vite build --config cmd/video-sync-spike/vite.config.ts
+          bunx tsc --noEmit -p cmd/contract-smoke/tsconfig.json
+          bunx vite build --config cmd/contract-smoke/vite.config.ts
+          bun scripts/third-party-notices.ts
+          git diff --exit-code -- THIRD_PARTY_NOTICES.md third_party/licenses resources/licenses
+          test -z "$(git ls-files --others --exclude-standard -- third_party/licenses resources/licenses)"
+          SH
+          then echo 'Cloud acceptance passed.'
+          else echo 'Cloud acceptance failed. No release prepared.'; exit 1
+          fi
+
+  coordinate:
+    needs: [inspect, validate]
+    if: ${{ !cancelled() && needs.inspect.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write
+    environment: beta-release
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Record exact-tree acceptance result
+        if: needs.inspect.outputs.source_sha != ''
+        env:
+          SOURCE_AUTOMATION_TOKEN: ${{ secrets.SOURCE_AUTOMATION_TOKEN }}
+          COORDINATOR_ACTION: attest
+          ACCEPTANCE_SHA: ${{ needs.inspect.outputs.source_sha }}
+          ACCEPTANCE_RESULT: ${{ needs.validate.result }}
+        run: python3 -I auto_release.py
+      - name: Reconcile accepted deliveries and verify publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_AUTOMATION_TOKEN: ${{ secrets.SOURCE_AUTOMATION_TOKEN }}
+        run: python3 -I auto_release.py

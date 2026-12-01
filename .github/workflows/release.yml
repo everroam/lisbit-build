@@ -13,13 +13,13 @@ on:
         required: false
         type: string
       source_sha:
-        description: Exact private main commit (required for beta only)
+        description: Exact prepared private main commit (automatic app channels only)
         required: false
         type: string
       mode:
         description: Operation
         type: choice
-        options: [release, mirror, tools, beta]
+        options: [release, mirror, tools, beta, stable]
         default: release
 
 permissions:
@@ -31,14 +31,15 @@ concurrency:
 
 jobs:
   beta-preflight:
-    if: inputs.mode == 'beta' && github.repository == 'everroam/lisbit-build' && github.ref == 'refs/heads/main'
+    if: (inputs.mode == 'beta' || inputs.mode == 'stable') && github.repository == 'everroam/lisbit-build' && github.ref == 'refs/heads/app-release'
     permissions:
       contents: read
-    environment: beta-source
+    environment: app-source
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       source_sha: ${{ steps.validate.outputs.source_sha }}
+      update_public_key: ${{ steps.validate.outputs.update_public_key }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -48,38 +49,82 @@ jobs:
           ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
           persist-credentials: false
           show-progress: false
-      - name: Validate Beta without signing or upload credentials
+      - name: Validate application release without signing or upload credentials
         id: validate
         env:
           BETA_TAG: ${{ inputs.tag }}
           BETA_SHA: ${{ inputs.source_sha }}
           TOOLS_RUN_ID: ${{ inputs.tools_run_id }}
+          APP_MODE: ${{ inputs.mode }}
+          APP_RELEASE_CHANNEL: ${{ vars.APP_RELEASE_CHANNEL }}
+          AUTO_ACCEPTANCE_CHECK: ${{ vars.AUTO_ACCEPTANCE_CHECK }}
+          AUTO_ACCEPTANCE_ACTOR_ID: ${{ vars.AUTO_ACCEPTANCE_ACTOR_ID }}
+          ACCEPTANCE_READ_TOKEN: ${{ secrets.ACCEPTANCE_READ_TOKEN }}
         shell: bash
         run: |
-          python3 - <<'PY'
-          import json, os, re, subprocess, urllib.request, urllib.error
+          python3 -I - <<'PY'
+          import hashlib, json, os, re, subprocess, urllib.request, urllib.error
           def git(*args):
               return subprocess.check_output(['git', *args], stderr=subprocess.DEVNULL).decode().strip()
           def version(value):
               m = re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-beta\.(0|[1-9][0-9]*))?', value)
               if not m: raise ValueError('version')
               return tuple(map(int, m.groups()[:3])) + ((0, int(m[4])) if m[4] is not None else (1, 0))
-          def read(url):
-              request = urllib.request.Request(url, headers={'User-Agent': 'Lisbit-release/1.0'})
+          def read(url, private=False):
+              headers = {'User-Agent': 'Lisbit-release/1.0'}
+              if private: headers['Authorization'] = 'Bearer '+os.environ['ACCEPTANCE_READ_TOKEN']
+              request = urllib.request.Request(url, headers=headers)
               with urllib.request.urlopen(request, timeout=60) as r:
                   return json.load(r)
           try:
               tag, sha = os.environ['BETA_TAG'], os.environ['BETA_SHA']
-              if not re.fullmatch(r'v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)-beta\.(?:0|[1-9][0-9]*)', tag): raise ValueError('tag')
+              mode = os.environ['APP_MODE']
+              if mode != os.environ['APP_RELEASE_CHANNEL'] or mode not in ('beta', 'stable'): raise ValueError('channel')
+              suffix = r'-beta\.(?:0|[1-9][0-9]*)' if mode == 'beta' else ''
+              if not re.fullmatch(r'v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)'+suffix, tag): raise ValueError('tag')
               if not re.fullmatch(r'[a-f0-9]{40}', sha) or os.environ.get('TOOLS_RUN_ID'): raise ValueError('input')
               if git('rev-parse', '--verify', 'refs/tags/'+tag+'^{commit}') != sha: raise ValueError('sha')
               git('merge-base', '--is-ancestor', sha, 'refs/remotes/origin/main')
+              # These are trusted policy bytes, not the pending app's choice of
+              # verifier. Updating them requires maintaining the frozen entry.
+              policy = {
+                  'scripts/release/ci.py': '0888818dfd954dfd7f31187c5ba5713e7c5a226e5b59301bef214f5215ac9854',
+                  'scripts/release/pipeline.py': 'b5026444a4ae1c3c13a64e8cfba2958838f4aee2c3aca97192a1a808b14224db',
+                  'scripts/release/mirror.py': 'cccfa2c24a57b17328464661424b7baa37c144d8c701d4e54d5386cd7960ede6',
+                  'scripts/release/stages.py': '97f79d9ef0ff861d12554ad9622f7dcb6e4c350fae11210987e8fd5e1c37a630',
+                  'mygo.config.ts': '69d98ce37db0f97c3711ae920457665ac88a3e2235854b451676c9e948ab3dd1',
+              }
+              for path, digest in policy.items():
+                  raw = subprocess.check_output(['git', 'show', sha+':'+path], stderr=subprocess.DEVNULL)
+                  if hashlib.sha256(raw).hexdigest() != digest: raise ValueError('policy')
+              for name in git('ls-tree', '-r', '--name-only', sha+':scripts/release').splitlines():
+                  if name in ('README.md', 'ci.py', 'pipeline.py', 'mirror.py', 'stages.py', 'tools.py', 'windows_toolchain.py'): continue
+                  if not re.fullmatch(r'test_[a-z_]+\.py', name): raise ValueError('module shadowing')
               package = json.loads(git('show', sha+':package.json'))
               if package['version'] != tag[1:]: raise ValueError('package')
+              pending = json.loads(git('show', sha+':.release/automatic.json'))['pending']
+              base = git('rev-parse', sha+'^')
+              if pending['base'] != base or pending['tag'] != tag or pending['mode'] != mode: raise ValueError('preparation')
+              if len(git('rev-list', '--parents', '-n', '1', sha).split()) != 2: raise ValueError('parents')
+              changed = set(git('diff-tree', '--no-commit-id', '--name-only', '-r', sha).splitlines())
+              if changed != {'package.json', 'CHANGELOG.md', '.release/automatic.json'}: raise ValueError('source mutation')
+              old_package = json.loads(git('show', base+':package.json'))
+              old_package.pop('version'); package.pop('version')
+              if old_package != package: raise ValueError('dependencies')
+              check_name, actor_id = os.environ['AUTO_ACCEPTANCE_CHECK'], os.environ['AUTO_ACCEPTANCE_ACTOR_ID']
+              if not check_name or not actor_id.isdecimal(): raise ValueError('acceptance config')
+              checks = []
+              for page in range(1, 101):
+                  rows = read('https://api.github.com/repos/everroam/lisbit/commits/'+base+'/statuses?per_page=100&page='+str(page), True)
+                  checks.extend(c for c in rows if c['context'] == check_name and str(c['creator']['id']) == actor_id)
+                  if len(rows) < 100: break
+              else: raise ValueError('checks truncated')
+              if not checks or checks[0]['state'] != 'success': raise ValueError('acceptance')
               notes = git('show', sha+':CHANGELOG.md')
               if len(re.findall(r'^## \['+re.escape(tag[1:])+r'\](?: - [^\n]+)?$', notes, re.M)) != 1: raise ValueError('notes')
               for target in ('darwin-arm64', 'darwin-amd64', 'windows-amd64', 'linux-amd64'):
                   live = read('https://dl.lisbit.app/desktop/update-'+target+'.json')
+                  if mode == 'beta' and '-beta.' not in live['version']: raise ValueError('stable feed')
                   if version(tag[1:]) <= version(live['version']): raise ValueError('not new')
               for route in ('releases/tags/'+tag, 'git/ref/tags/'+tag):
                   try:
@@ -89,21 +134,23 @@ jobs:
                   else: raise ValueError('already exists')
               with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
                   out.write('source_sha='+sha+'\n')
-              print('Beta preflight passed.')
+                  out.write('update_public_key=hBZK6SrGmV8GCpnpYMELtYkxYTY1NLqgfhfHwXH7L9o=\n')
+              print('Application preflight passed.')
           except Exception:
-              print('Beta preflight failed. No signing or upload credentials were granted.')
+              print('Application preflight failed. No signing or upload credentials were granted.')
               raise SystemExit(1)
           PY
 
   build:
     needs: beta-preflight
-    if: ${{ !cancelled() && (inputs.mode == 'release' || (inputs.mode == 'beta' && needs.beta-preflight.result == 'success')) }}
+    if: ${{ !cancelled() && (inputs.mode == 'release' || ((inputs.mode == 'beta' || inputs.mode == 'stable') && needs.beta-preflight.result == 'success')) }}
     permissions:
       contents: read
     name: Build (${{ matrix.target }})
-    environment: ${{ inputs.mode == 'beta' && 'beta-release' || 'release' }}
+    environment: ${{ (inputs.mode == 'beta' || inputs.mode == 'stable') && 'app-release' || 'release' }}
     env:
       VERIFIED_SOURCE_SHA: ${{ needs.beta-preflight.outputs.source_sha }}
+      VERIFIED_UPDATE_PUBLIC_KEY: ${{ needs.beta-preflight.outputs.update_public_key }}
     strategy:
       fail-fast: false
       matrix:
@@ -120,7 +167,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: everroam/lisbit
-          ref: ${{ inputs.mode == 'beta' && needs.beta-preflight.outputs.source_sha || format('refs/tags/{0}', inputs.tag) }}
+          ref: ${{ (inputs.mode == 'beta' || inputs.mode == 'stable') && needs.beta-preflight.outputs.source_sha || format('refs/tags/{0}', inputs.tag) }}
           fetch-depth: 0
           ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
           persist-credentials: false
@@ -146,20 +193,20 @@ jobs:
           APPLE_API_ISSUER: ${{ matrix.target == 'macos' && secrets.APPLE_API_ISSUER || '' }}
           APPLE_TEAM_ID: ${{ matrix.target == 'macos' && secrets.APPLE_TEAM_ID || '' }}
         run: |
-          if python3 scripts/release/ci.py build > "$RUNNER_TEMP/release.log" 2>&1; then
+          if python3 -I -c 'import runpy,sys; sys.path.insert(0,"scripts/release"); runpy.run_path("scripts/release/ci.py",run_name="__main__")' build > "$RUNNER_TEMP/release.log" 2>&1; then
             echo 'Build completed.'
           else
-            python3 scripts/release/ci.py failure-stage 2>/dev/null || echo 'stage=config'
+            python3 -I -c 'import runpy,sys; sys.path.insert(0,"scripts/release"); runpy.run_path("scripts/release/ci.py",run_name="__main__")' failure-stage 2>/dev/null || echo 'stage=config'
             echo 'Build failed.'
             exit 1
           fi
       - name: Cleanup
         if: always()
         run: |
-          if python3 scripts/release/ci.py cleanup > "$RUNNER_TEMP/cleanup.log" 2>&1; then
+          if python3 -I -c 'import runpy,sys; sys.path.insert(0,"scripts/release"); runpy.run_path("scripts/release/ci.py",run_name="__main__")' cleanup > "$RUNNER_TEMP/cleanup.log" 2>&1; then
             echo 'Cleanup completed.'
           else
-            python3 scripts/release/ci.py failure-stage 2>/dev/null || echo 'stage=config'
+            python3 -I -c 'import runpy,sys; sys.path.insert(0,"scripts/release"); runpy.run_path("scripts/release/ci.py",run_name="__main__")' failure-stage 2>/dev/null || echo 'stage=config'
             echo 'Cleanup failed.'
             exit 1
           fi
@@ -167,12 +214,13 @@ jobs:
   publish:
     name: Publish
     needs: [beta-preflight, build]
-    if: ${{ !cancelled() && (inputs.mode == 'mirror' || (inputs.mode == 'release' && needs.build.result == 'success') || (inputs.mode == 'beta' && needs.beta-preflight.result == 'success' && needs.build.result == 'success')) }}
+    if: ${{ !cancelled() && (inputs.mode == 'mirror' || (inputs.mode == 'release' && needs.build.result == 'success') || ((inputs.mode == 'beta' || inputs.mode == 'stable') && needs.beta-preflight.result == 'success' && needs.build.result == 'success')) }}
     permissions:
       contents: write
-    environment: ${{ inputs.mode == 'beta' && 'beta-release' || 'release' }}
+    environment: ${{ (inputs.mode == 'beta' || inputs.mode == 'stable') && 'app-release' || 'release' }}
     env:
       VERIFIED_SOURCE_SHA: ${{ needs.beta-preflight.outputs.source_sha }}
+      VERIFIED_UPDATE_PUBLIC_KEY: ${{ needs.beta-preflight.outputs.update_public_key }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -182,7 +230,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: everroam/lisbit
-          ref: ${{ inputs.mode == 'beta' && needs.beta-preflight.outputs.source_sha || (inputs.mode == 'mirror' && 'main' || format('refs/tags/{0}', inputs.tag)) }}
+          ref: ${{ (inputs.mode == 'beta' || inputs.mode == 'stable') && needs.beta-preflight.outputs.source_sha || (inputs.mode == 'mirror' && 'main' || format('refs/tags/{0}', inputs.tag)) }}
           fetch-depth: 0
           ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
           persist-credentials: false
@@ -198,10 +246,10 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
-          if python3 scripts/release/ci.py "$RELEASE_OPERATION" > "$RUNNER_TEMP/release.log" 2>&1; then
+          if python3 -I -c 'import runpy,sys; sys.path.insert(0,"scripts/release"); runpy.run_path("scripts/release/ci.py",run_name="__main__")' "$RELEASE_OPERATION" > "$RUNNER_TEMP/release.log" 2>&1; then
             echo 'Publication completed.'
           else
-            python3 scripts/release/ci.py failure-stage 2>/dev/null || echo 'stage=config'
+            python3 -I -c 'import runpy,sys; sys.path.insert(0,"scripts/release"); runpy.run_path("scripts/release/ci.py",run_name="__main__")' failure-stage 2>/dev/null || echo 'stage=config'
             echo 'Publication failed.'
             exit 1
           fi
