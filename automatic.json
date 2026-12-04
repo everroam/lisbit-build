@@ -1,6 +1,12 @@
 {
   "cursor": "d539ac186cba6e994e22379be5adbcdd93873b2b",
-  "pending": null,
+  "pending": {
+    "sha": "f1e01f53caf827c7757ac29fcae28fc19df1df81",
+    "mode": "beta",
+    "acceptance_run": 47356247583,
+    "tag": "v0.0.1-beta.21",
+    "notes": "## [0.0.1-beta.21] - 2026-12-04\n\n### Changed\n- Fix Windows first-import manifest query race (#220) (f1e01f5)\n"
+  },
   "last_report": {
     "version": "0.0.1-beta.20",
     "source_sha": "d539ac186cba6e994e22379be5adbcdd93873b2b",
