@@ -26,7 +26,10 @@ Build main remains protected against deletion/force pushes.
 Before enabling, merge the matching private helpers, set repository variables
 `APP_RELEASE_CHANNEL=beta`, `AUTO_RELEASE_START_SHA` to source main at activation
 and `AUTO_RELEASE_ENABLED=true`. Enable Automatic application releases in Actions.
-Manual **Run workflow** performs read-only readiness only, never a release.
+Manual **Run workflow** with no input performs read-only readiness. If cron is
+delayed, an operator may explicitly set `wake_beta_sha` on build `main` to the
+full eligible source main SHA. This wakes the same serialized Beta coordinator;
+it does not skip cloud acceptance or select a different release candidate.
 Historical deliveries are excluded by the baseline.
 
 The coordinator writes state on build `release-state`, reserves immutable build

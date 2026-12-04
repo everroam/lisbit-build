@@ -148,7 +148,9 @@ class Coordinator:
 
     def acceptance(self, pending):
         run = self.api('actions/runs/'+str(pending['acceptance_run']))
-        if run['head_branch'] != 'main' or run['event'] != 'schedule' or run['path'] != '.github/workflows/automatic.yml':
+        beta_wake = (run['event'] == 'workflow_dispatch' and pending['mode'] == 'beta'
+                     and run.get('display_title') == 'Wake Beta '+pending['sha'])
+        if run['head_branch'] != 'main' or (run['event'] != 'schedule' and not beta_wake) or run['path'] != '.github/workflows/automatic.yml':
             raise ValueError('Unexpected acceptance run.')
         jobs = self.pages(f"actions/runs/{run['id']}/jobs", 'jobs')
         if not any(j['name'] == 'Cloud acceptance ('+pending['sha']+')' and j['conclusion'] == 'success' for j in jobs):
@@ -225,9 +227,14 @@ class Coordinator:
         state.update(cursor=sha, pending=None, last_report=report); self.save(state)
         return 'Verified '+report['version']+' — '+report['downloads']+' — '+report['mirror']
 
-    def tick(self, channel, baseline, accepted_sha, acceptance_run):
+    def tick(self, channel, baseline, accepted_sha, acceptance_run, wake_sha=''):
         if channel not in ('beta', 'stable'): raise ValueError('Explicit channel required.')
         state = self.load(baseline)
+        if wake_sha:
+            p = state['pending']
+            if (channel != 'beta' or not re.fullmatch('[a-f0-9]{40}', wake_sha)
+                    or wake_sha != self.source.head() or p and (p['sha'], p['mode']) != (wake_sha, channel)):
+                raise ValueError('Beta wake does not match source or pending release.')
         if state['pending']: return self.reconcile(state)
         sha = self.source.head()
         deliveries = self.source.deliveries(state['cursor'], sha)
@@ -262,7 +269,7 @@ def main():
                 out.write('release_notes='+base64.b64encode(p['notes'].encode()).decode()+'\nupdate_public_key='+UPDATE_PUBLIC_KEY+'\n')
             print('Application preflight passed.'); return 0
         if action != 'tick': raise ValueError('Unsupported action.')
-        message = c.tick(channel, baseline, os.environ.get('ACCEPTED_SOURCE_SHA', ''), os.environ['GITHUB_RUN_ID'])
+        message = c.tick(channel, baseline, os.environ.get('ACCEPTED_SOURCE_SHA', ''), os.environ['GITHUB_RUN_ID'], os.environ.get('WAKE_BETA_SHA', ''))
         print(message)
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary: summary.write('## Automatic application release\n\n'+message+'\n')
         return 0
