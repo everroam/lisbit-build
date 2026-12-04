@@ -6,7 +6,8 @@
     "acceptance_run": 47347219726,
     "tag": "v0.0.1-beta.20",
     "notes": "## [0.0.1-beta.20] - 2026-12-04\n\n### Changed\n- Fix Windows video playback, practice navigation and ECDICT line breaks (#218) (d539ac1)\n",
-    "tag_target": "46f79d31eccf07f0df0520867128467ba01a8b15"
+    "tag_target": "46f79d31eccf07f0df0520867128467ba01a8b15",
+    "dispatch_reserved": true
   },
   "last_report": {
     "version": "0.0.1-beta.19",
