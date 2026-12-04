@@ -5,7 +5,8 @@
     "mode": "beta",
     "acceptance_run": 47367046310,
     "tag": "v0.0.1-beta.22",
-    "notes": "## [0.0.1-beta.22] - 2026-12-04\n\n### Changed\n- Fix original-only playback for bilingual subtitle imports (#219) (6934877)\n"
+    "notes": "## [0.0.1-beta.22] - 2026-12-04\n\n### Changed\n- Fix original-only playback for bilingual subtitle imports (#219) (6934877)\n",
+    "tag_target": "c3ca094a23fadbf4af199741c4a44479fc8909a7"
   },
   "last_report": {
     "version": "0.0.1-beta.21",
