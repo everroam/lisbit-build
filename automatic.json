@@ -7,7 +7,9 @@
     "tag": "v0.0.1-beta.20",
     "notes": "## [0.0.1-beta.20] - 2026-12-04\n\n### Changed\n- Fix Windows video playback, practice navigation and ECDICT line breaks (#218) (d539ac1)\n",
     "tag_target": "46f79d31eccf07f0df0520867128467ba01a8b15",
-    "dispatch_reserved": true
+    "dispatch_reserved": true,
+    "run_id": 47348504800,
+    "run_url": "https://github.com/everroam/lisbit-build/actions/runs/47348504800"
   },
   "last_report": {
     "version": "0.0.1-beta.19",
