@@ -6,6 +6,7 @@
     "acceptance_run": 47248504140,
     "tag": "v0.0.1-beta.18",
     "notes": "## [0.0.1-beta.18] - 2026-12-04\n\n### Changed\n- Fix cross-platform Go checks without weakening assertions (#211) (6abcd93)\n- Queue SQLite writers across connections to the same file (#212) (8845283)\n",
-    "tag_target": "c8d47169c8499dd6745a7964d8ce2a82d37f614b"
+    "tag_target": "c8d47169c8499dd6745a7964d8ce2a82d37f614b",
+    "dispatch_reserved": true
   }
 }
