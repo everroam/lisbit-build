@@ -181,10 +181,12 @@ class Coordinator:
         if release['draft'] or release['prerelease'] != ('-beta.' in tag): raise ValueError('Unexpected mirror channel.')
         expected = {f'lisbit-{v}-arm64.dmg', f'lisbit-{v}-amd64.dmg', f'lisbit-setup-{v}-amd64.exe',
                     f"lisbit_{v.replace('-beta.', '~beta.')}_amd64.deb", f'lisbit-{v}-linux-amd64.tar.gz'}
+        # GitHub normalizes the Debian prerelease separator to a dot on upload.
+        official = {name.replace('~', '.'): name for name in expected}
         assets = self.pages(f"releases/{release['id']}/assets")
-        if len(assets) != 5 or {a['name'] for a in assets} != expected: raise ValueError('Incomplete mirror.')
+        if len(assets) != 5 or {a['name'] for a in assets} != official.keys(): raise ValueError('Incomplete mirror.')
         for a in assets:
-            download = self.read(FEED+a['name'], True)
+            download = self.read(FEED+official[a['name']], True)
             if a['state'] != 'uploaded' or a['size'] < 1 or a['size'] != download['size'] or a.get('digest') != 'sha256:'+download['sha256']:
                 raise ValueError('Mirror and official bytes differ.')
         for target in TARGETS:
