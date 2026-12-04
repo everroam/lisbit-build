@@ -7,7 +7,9 @@
     "tag": "v0.0.1-beta.21",
     "notes": "## [0.0.1-beta.21] - 2026-12-04\n\n### Changed\n- Fix Windows first-import manifest query race (#220) (f1e01f5)\n",
     "tag_target": "576b064ece5be6651673ef74bcb198fea04f3286",
-    "dispatch_reserved": true
+    "dispatch_reserved": true,
+    "run_id": 47357588145,
+    "run_url": "https://github.com/everroam/lisbit-build/actions/runs/47357588145"
   },
   "last_report": {
     "version": "0.0.1-beta.20",
