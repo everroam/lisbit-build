@@ -5,7 +5,8 @@
     "mode": "beta",
     "acceptance_run": 47386684351,
     "tag": "v0.0.1-beta.23",
-    "notes": "## [0.0.1-beta.23] - 2026-12-04\n\n### Changed\n- Explain missing dictionary meanings in subtitle word cards (#221) (89fb07f)\n"
+    "notes": "## [0.0.1-beta.23] - 2026-12-04\n\n### Changed\n- Explain missing dictionary meanings in subtitle word cards (#221) (89fb07f)\n",
+    "tag_target": "ab5c2e5940afbc4f276c4f123846a71b7588e323"
   },
   "last_report": {
     "version": "0.0.1-beta.22",
