@@ -7,7 +7,9 @@
     "tag": "v0.0.1-beta.19",
     "notes": "## [0.0.1-beta.19] - 2026-12-04\n\n### Changed\n- Stabilize credential refresh, ASR preflight and dictionary concurrency tests (#217) (797c0e2)\n",
     "tag_target": "709e8f3284fefe42a72670acb176134b333a3cfe",
-    "dispatch_reserved": true
+    "dispatch_reserved": true,
+    "run_id": 47322100910,
+    "run_url": "https://github.com/everroam/lisbit-build/actions/runs/47322100910"
   },
   "last_report": {
     "version": "0.0.1-beta.18",
