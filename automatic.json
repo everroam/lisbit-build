@@ -1,6 +1,12 @@
 {
   "cursor": "6934877cd64f23376f36beeb3a9ce6d3744d9472",
-  "pending": null,
+  "pending": {
+    "sha": "89fb07f70b95f48f4f53577206ec1c957734cd36",
+    "mode": "beta",
+    "acceptance_run": 47386684351,
+    "tag": "v0.0.1-beta.23",
+    "notes": "## [0.0.1-beta.23] - 2026-12-04\n\n### Changed\n- Explain missing dictionary meanings in subtitle word cards (#221) (89fb07f)\n"
+  },
   "last_report": {
     "version": "0.0.1-beta.22",
     "source_sha": "6934877cd64f23376f36beeb3a9ce6d3744d9472",
