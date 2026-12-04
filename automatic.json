@@ -1,6 +1,12 @@
 {
   "cursor": "f1e01f53caf827c7757ac29fcae28fc19df1df81",
-  "pending": null,
+  "pending": {
+    "sha": "6934877cd64f23376f36beeb3a9ce6d3744d9472",
+    "mode": "beta",
+    "acceptance_run": 47367046310,
+    "tag": "v0.0.1-beta.22",
+    "notes": "## [0.0.1-beta.22] - 2026-12-04\n\n### Changed\n- Fix original-only playback for bilingual subtitle imports (#219) (6934877)\n"
+  },
   "last_report": {
     "version": "0.0.1-beta.21",
     "source_sha": "f1e01f53caf827c7757ac29fcae28fc19df1df81",
