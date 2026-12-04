@@ -1,22 +1,12 @@
 {
-  "cursor": "797c0e26c7ec0cff277f3337f09b8314c7ccbc62",
-  "pending": {
-    "sha": "d539ac186cba6e994e22379be5adbcdd93873b2b",
-    "mode": "beta",
-    "acceptance_run": 47347219726,
-    "tag": "v0.0.1-beta.20",
-    "notes": "## [0.0.1-beta.20] - 2026-12-04\n\n### Changed\n- Fix Windows video playback, practice navigation and ECDICT line breaks (#218) (d539ac1)\n",
-    "tag_target": "46f79d31eccf07f0df0520867128467ba01a8b15",
-    "dispatch_reserved": true,
-    "run_id": 47348504800,
-    "run_url": "https://github.com/everroam/lisbit-build/actions/runs/47348504800"
-  },
+  "cursor": "d539ac186cba6e994e22379be5adbcdd93873b2b",
+  "pending": null,
   "last_report": {
-    "version": "0.0.1-beta.19",
-    "source_sha": "797c0e26c7ec0cff277f3337f09b8314c7ccbc62",
-    "run": "https://github.com/everroam/lisbit-build/actions/runs/47322100910",
+    "version": "0.0.1-beta.20",
+    "source_sha": "d539ac186cba6e994e22379be5adbcdd93873b2b",
+    "run": "https://github.com/everroam/lisbit-build/actions/runs/47348504800",
     "downloads": "https://lisbit.app",
-    "mirror": "https://github.com/everroam/lisbit-build/releases/tag/v0.0.1-beta.19",
+    "mirror": "https://github.com/everroam/lisbit-build/releases/tag/v0.0.1-beta.20",
     "verified": true
   }
 }
