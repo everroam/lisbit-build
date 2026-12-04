@@ -1,22 +1,12 @@
 {
-  "cursor": "d539ac186cba6e994e22379be5adbcdd93873b2b",
-  "pending": {
-    "sha": "f1e01f53caf827c7757ac29fcae28fc19df1df81",
-    "mode": "beta",
-    "acceptance_run": 47356247583,
-    "tag": "v0.0.1-beta.21",
-    "notes": "## [0.0.1-beta.21] - 2026-12-04\n\n### Changed\n- Fix Windows first-import manifest query race (#220) (f1e01f5)\n",
-    "tag_target": "576b064ece5be6651673ef74bcb198fea04f3286",
-    "dispatch_reserved": true,
-    "run_id": 47357588145,
-    "run_url": "https://github.com/everroam/lisbit-build/actions/runs/47357588145"
-  },
+  "cursor": "f1e01f53caf827c7757ac29fcae28fc19df1df81",
+  "pending": null,
   "last_report": {
-    "version": "0.0.1-beta.20",
-    "source_sha": "d539ac186cba6e994e22379be5adbcdd93873b2b",
-    "run": "https://github.com/everroam/lisbit-build/actions/runs/47348504800",
+    "version": "0.0.1-beta.21",
+    "source_sha": "f1e01f53caf827c7757ac29fcae28fc19df1df81",
+    "run": "https://github.com/everroam/lisbit-build/actions/runs/47357588145",
     "downloads": "https://lisbit.app",
-    "mirror": "https://github.com/everroam/lisbit-build/releases/tag/v0.0.1-beta.20",
+    "mirror": "https://github.com/everroam/lisbit-build/releases/tag/v0.0.1-beta.21",
     "verified": true
   }
 }
