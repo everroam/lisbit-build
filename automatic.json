@@ -1,14 +1,12 @@
 {
-  "cursor": "b09e4408b77323f58006f7b8f21c6cee6a2c6c3b",
-  "pending": {
-    "sha": "88452834675dbc018fdd317d11f13bb5a3fec919",
-    "mode": "beta",
-    "acceptance_run": 47248504140,
-    "tag": "v0.0.1-beta.18",
-    "notes": "## [0.0.1-beta.18] - 2026-12-04\n\n### Changed\n- Fix cross-platform Go checks without weakening assertions (#211) (6abcd93)\n- Queue SQLite writers across connections to the same file (#212) (8845283)\n",
-    "tag_target": "c8d47169c8499dd6745a7964d8ce2a82d37f614b",
-    "dispatch_reserved": true,
-    "run_id": 47254044268,
-    "run_url": "https://github.com/everroam/lisbit-build/actions/runs/47254044268"
+  "cursor": "88452834675dbc018fdd317d11f13bb5a3fec919",
+  "pending": null,
+  "last_report": {
+    "version": "0.0.1-beta.18",
+    "source_sha": "88452834675dbc018fdd317d11f13bb5a3fec919",
+    "run": "https://github.com/everroam/lisbit-build/actions/runs/47254044268",
+    "downloads": "https://lisbit.app",
+    "mirror": "https://github.com/everroam/lisbit-build/releases/tag/v0.0.1-beta.18",
+    "verified": true
   }
 }
