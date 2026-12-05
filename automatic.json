@@ -1,22 +1,12 @@
 {
-  "cursor": "715d9ccce3023aa48b14b3aa8727e622f183b8a3",
-  "pending": {
-    "sha": "f8bcd787b055ff7f555168bc136be0e1a2bc20c7",
-    "mode": "beta",
-    "acceptance_run": 47518971203,
-    "tag": "v0.0.1-beta.25",
-    "notes": "## [0.0.1-beta.25] - 2026-12-05\n\n### Changed\n- Dismiss subtitle word cards without overriding playback controls (#223) (f8bcd78)\n",
-    "tag_target": "8db1b2c851a1499d9c649811dfa0c37ed002cf92",
-    "dispatch_reserved": true,
-    "run_id": 47519610356,
-    "run_url": "https://github.com/everroam/lisbit-build/actions/runs/47519610356"
-  },
+  "cursor": "f8bcd787b055ff7f555168bc136be0e1a2bc20c7",
+  "pending": null,
   "last_report": {
-    "version": "0.0.1-beta.24",
-    "source_sha": "715d9ccce3023aa48b14b3aa8727e622f183b8a3",
-    "run": "https://github.com/everroam/lisbit-build/actions/runs/47472403772",
+    "version": "0.0.1-beta.25",
+    "source_sha": "f8bcd787b055ff7f555168bc136be0e1a2bc20c7",
+    "run": "https://github.com/everroam/lisbit-build/actions/runs/47519610356",
     "downloads": "https://lisbit.app",
-    "mirror": "https://github.com/everroam/lisbit-build/releases/tag/v0.0.1-beta.24",
+    "mirror": "https://github.com/everroam/lisbit-build/releases/tag/v0.0.1-beta.25",
     "verified": true
   }
 }
