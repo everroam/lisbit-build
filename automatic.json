@@ -1,6 +1,12 @@
 {
   "cursor": "715d9ccce3023aa48b14b3aa8727e622f183b8a3",
-  "pending": null,
+  "pending": {
+    "sha": "f8bcd787b055ff7f555168bc136be0e1a2bc20c7",
+    "mode": "beta",
+    "acceptance_run": 47518971203,
+    "tag": "v0.0.1-beta.25",
+    "notes": "## [0.0.1-beta.25] - 2026-12-05\n\n### Changed\n- Dismiss subtitle word cards without overriding playback controls (#223) (f8bcd78)\n"
+  },
   "last_report": {
     "version": "0.0.1-beta.24",
     "source_sha": "715d9ccce3023aa48b14b3aa8727e622f183b8a3",
