@@ -1,6 +1,12 @@
 {
   "cursor": "89fb07f70b95f48f4f53577206ec1c957734cd36",
-  "pending": null,
+  "pending": {
+    "sha": "715d9ccce3023aa48b14b3aa8727e622f183b8a3",
+    "mode": "beta",
+    "acceptance_run": 47471636475,
+    "tag": "v0.0.1-beta.24",
+    "notes": "## [0.0.1-beta.24] - 2026-12-05\n\n### Changed\n- Explain partial dictionary lookups on subtitle word cards (#222) (715d9cc)\n"
+  },
   "last_report": {
     "version": "0.0.1-beta.23",
     "source_sha": "89fb07f70b95f48f4f53577206ec1c957734cd36",
