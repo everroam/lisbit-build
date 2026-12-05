@@ -6,7 +6,8 @@
     "acceptance_run": 47518971203,
     "tag": "v0.0.1-beta.25",
     "notes": "## [0.0.1-beta.25] - 2026-12-05\n\n### Changed\n- Dismiss subtitle word cards without overriding playback controls (#223) (f8bcd78)\n",
-    "tag_target": "8db1b2c851a1499d9c649811dfa0c37ed002cf92"
+    "tag_target": "8db1b2c851a1499d9c649811dfa0c37ed002cf92",
+    "dispatch_reserved": true
   },
   "last_report": {
     "version": "0.0.1-beta.24",
