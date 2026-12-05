@@ -7,7 +7,9 @@
     "tag": "v0.0.1-beta.24",
     "notes": "## [0.0.1-beta.24] - 2026-12-05\n\n### Changed\n- Explain partial dictionary lookups on subtitle word cards (#222) (715d9cc)\n",
     "tag_target": "e049e39733362379449e6d900f2c67d15c3dcf62",
-    "dispatch_reserved": true
+    "dispatch_reserved": true,
+    "run_id": 47472403772,
+    "run_url": "https://github.com/everroam/lisbit-build/actions/runs/47472403772"
   },
   "last_report": {
     "version": "0.0.1-beta.23",
