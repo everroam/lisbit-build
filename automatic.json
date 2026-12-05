@@ -1,22 +1,12 @@
 {
-  "cursor": "89fb07f70b95f48f4f53577206ec1c957734cd36",
-  "pending": {
-    "sha": "715d9ccce3023aa48b14b3aa8727e622f183b8a3",
-    "mode": "beta",
-    "acceptance_run": 47471636475,
-    "tag": "v0.0.1-beta.24",
-    "notes": "## [0.0.1-beta.24] - 2026-12-05\n\n### Changed\n- Explain partial dictionary lookups on subtitle word cards (#222) (715d9cc)\n",
-    "tag_target": "e049e39733362379449e6d900f2c67d15c3dcf62",
-    "dispatch_reserved": true,
-    "run_id": 47472403772,
-    "run_url": "https://github.com/everroam/lisbit-build/actions/runs/47472403772"
-  },
+  "cursor": "715d9ccce3023aa48b14b3aa8727e622f183b8a3",
+  "pending": null,
   "last_report": {
-    "version": "0.0.1-beta.23",
-    "source_sha": "89fb07f70b95f48f4f53577206ec1c957734cd36",
-    "run": "https://github.com/everroam/lisbit-build/actions/runs/47387995196",
+    "version": "0.0.1-beta.24",
+    "source_sha": "715d9ccce3023aa48b14b3aa8727e622f183b8a3",
+    "run": "https://github.com/everroam/lisbit-build/actions/runs/47472403772",
     "downloads": "https://lisbit.app",
-    "mirror": "https://github.com/everroam/lisbit-build/releases/tag/v0.0.1-beta.23",
+    "mirror": "https://github.com/everroam/lisbit-build/releases/tag/v0.0.1-beta.24",
     "verified": true
   }
 }
