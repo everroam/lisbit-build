@@ -5,7 +5,8 @@
     "mode": "beta",
     "acceptance_run": 47471636475,
     "tag": "v0.0.1-beta.24",
-    "notes": "## [0.0.1-beta.24] - 2026-12-05\n\n### Changed\n- Explain partial dictionary lookups on subtitle word cards (#222) (715d9cc)\n"
+    "notes": "## [0.0.1-beta.24] - 2026-12-05\n\n### Changed\n- Explain partial dictionary lookups on subtitle word cards (#222) (715d9cc)\n",
+    "tag_target": "e049e39733362379449e6d900f2c67d15c3dcf62"
   },
   "last_report": {
     "version": "0.0.1-beta.23",
